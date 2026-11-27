@@ -102,6 +102,8 @@ RecotteStudioMCP は、動画制作のガイドラインを `recotte_get_generat
 - 動画素材の作成: ffmpeg を使い、静止画にズームやパンを付けた動画や、複数の静止画をつないだパラパラアニメを作ります。
 - 安全な保存: 別名で保存するか、バックアップを取ってから上書きします。保存前に変更内容と検証結果を確認できます。
 
+立ち絵を区間ごとに分割・複製し、会話のツーショットから話者のアップや聞き手のリアクションに切り替えられます。3Dと判定された立ち絵は区間ごとに視点と注視点も設定できます。[立ち絵の編集](Documents/RecotteStudioCore/CharacterEditing.md)
+
 ## Recotte Studio とは
 
 [Recotte Studio](https://www.recottestudio.com/) は、株式会社AHS の Windows 向け動画編集ソフトです。3D / 2D のキャラクターと音声合成を組み合わせて、解説動画などを手軽に作成できます。

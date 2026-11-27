@@ -85,6 +85,9 @@ public sealed record ProjectCapabilities(
     bool CanOverwrite)
 {
     public bool CanEditClipEffects { get; init; }
+    public bool CanEditCharacterCuts { get; init; }
+    public bool CanEditCharacterCamera { get; init; }
+    public bool CanEditBoundsKeyframes => false;
     /// <summary>Gets whether an empty Video layer can be added; CanAddLayer stays false because other layer types are unverified.</summary>
     public bool CanAddVideoLayer { get; init; }
     /// <summary>Gets whether an empty Annot layer can be added.</summary>
@@ -114,6 +117,10 @@ public sealed record TimelineEntryCapabilities(bool CanUpdateText, bool CanMove,
 {
     /// <summary>Gets whether SetObjectBounds can move and resize the entry.</summary>
     public bool CanSetBounds { get; init; }
+    public bool CanSplit { get; init; }
+    public bool CanDuplicate => CanSplit;
+    public bool CanSetCamera { get; init; }
+    public bool CanResetCamera { get; init; }
     /// <summary>Gets whether UpdateSpeakerAction can change the action a Speaker Action plays and its Loop.</summary>
     public bool CanUpdateAction { get; init; }
     /// <summary>Gets whether SetObjectAppearance can change how the entry looks.</summary>
@@ -140,6 +147,9 @@ public sealed record TimelineEntryView(
     public bool HasAudio { get; init; }
     /// <summary>Gets the object's screen rectangle in project pixels, or null when it has no Bounds.</summary>
     public ObjectBounds? Bounds { get; init; }
+    public CharacterCamera? Camera { get; init; }
+    public string? ModelType { get; init; }
+    public JsonArray? BoundsKeyframes { get; init; }
     /// <summary>Gets the action a Speaker Action plays (pack:name), or null for other objects.</summary>
     public string? Action { get; init; }
     /// <summary>Gets how an Image, Video, Figure, or Speaker Character looks, or null for other objects.</summary>
@@ -201,6 +211,9 @@ public sealed partial class RecotteProjectDocument
         ProjectCompatibility.CanOverwrite)
     {
         CanEditClipEffects = ProjectCompatibility.CanEdit && Compatibility == CompatibilityLevel.Supported,
+        CanEditCharacterCuts = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported,
+        CanEditCharacterCamera = ProjectCompatibility.CanEdit && Compatibility == CompatibilityLevel.Supported &&
+            Layers.OfType<SpeakerLayerView>().Any(layer => ProjectEditor.CharacterModelType(root, layer.JsonNode) == "3D"),
         CanAddVideoLayer = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported,
         CanAddAnnotationLayer = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported,
         CanAddSpeakerLayer = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported &&
@@ -369,6 +382,11 @@ public sealed partial class RecotteProjectDocument
         ProjectTime? duration = start is ProjectTime a && end is ProjectTime b && b.TotalSeconds >= a.TotalSeconds
             ? new(b.TotalSeconds - a.TotalSeconds) : null;
         TimelineObjectId? id = item.ObjectKey is int key ? new(item.LayerIndex, key) : null;
+        bool character = ProjectEditor.IsStandingCharacter(layer.JsonNode, item.JsonNode);
+        string? modelType = character ? ProjectEditor.CharacterModelType(root, layer.JsonNode) : null;
+        CharacterCamera? camera = modelType == "3D" ? ProjectEditor.ReadCamera(item.JsonNode) : null;
+        bool canSetCamera = camera is not null && id is not null && Capabilities.CanEditCharacterCamera &&
+            !ProjectEditor.IsTimelineLocked(layer.JsonNode, item.JsonNode);
         return new(layer.Index, layer.Name, layer.Type, item.Index, id, item.Type, item.Name, item.Text, start, end,
             duration, locked, new(speakerVoice && id is not null && !locked && Capabilities.CanEditSpeakerText &&
                     ProjectEditor.HasEditableText(item.JsonNode),
@@ -377,11 +395,19 @@ public sealed partial class RecotteProjectDocument
                 id is not null && !locked && Capabilities.CanRemoveTimelineObject)
             {
                 CanSetBounds = id is not null && Capabilities.CanSetObjectBounds && ProjectEditor.CanSetBounds(layer.JsonNode, item.JsonNode),
+                CanSplit = id is not null && Capabilities.CanEditCharacterCuts && ProjectEditor.CanCopyCharacter(layer.JsonNode, item.JsonNode),
+                CanSetCamera = canSetCamera,
+                CanResetCamera = canSetCamera && ProjectEditor.ReadCamera(layer.JsonNode) is not null,
                 CanUpdateAction = id is not null && Capabilities.CanUpdateSpeakerAction && ProjectEditor.CanUpdateSpeakerAction(layer.JsonNode, item.JsonNode),
                 CanSetAppearance = id is not null && Capabilities.CanSetObjectAppearance && ProjectEditor.CanSetAppearance(layer.JsonNode, item.JsonNode),
             })
         {
             HasAudio = hasAudio,
+            Camera = camera,
+            ModelType = modelType,
+            BoundsKeyframes = character && item.JsonNode["properties"] is JsonObject props &&
+                props["CharBounds"] is JsonObject boundsEntry && boundsEntry["keyframes"] is JsonArray frames
+                ? (JsonArray)frames.DeepClone() : null,
             Bounds = ProjectEditor.TryGetBounds(item.JsonNode, out ObjectBounds bounds) ? bounds : null,
             Action = item.Type == "Speaker Action" ? JsonAccess.GetPropertyString(item.JsonNode, "Emotion") : null,
             Appearance = ProjectEditor.ReadAppearance(layer.JsonNode, item.JsonNode),

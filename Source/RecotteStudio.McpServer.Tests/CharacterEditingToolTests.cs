@@ -9,6 +9,41 @@ public sealed class CharacterEditingToolTests : IDisposable
     public void Dispose() => Directory.Delete(root, true);
 
     [Fact]
+    public async Task CharacterShotsRoundTripThroughPreviewAndSave()
+    {
+        string input = Path.Combine(root, "input.ccproj");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "OneCharacter.ccproj"), input);
+        byte[] original = File.ReadAllBytes(input);
+        RecotteToolService service = new(new(new(root)), new(), new());
+        var source = new TimelineObjectTargetDto(ObjectKey: 1000);
+        var second = new TimelineObjectTargetDto(ObjectKey: 1001);
+        var third = new TimelineObjectTargetDto(ObjectKey: 1002);
+        ProjectOperationDto[] ops = {
+            new("splitTimelineObject", Target: source, Time: 4),
+            new("moveTimelineObject", Target: second, Start: 4, End: 7),
+            new("duplicateTimelineObject", Target: second, Start: 7, End: 10),
+            new("setObjectBounds", Target: second, X: 300),
+            new("setCharacterCamera", Target: second, Position: new decimal[] { 4, 20, -40 }),
+            new("resetCharacterCamera", Target: third),
+        };
+        var preview = service.PreviewOperations(input, ops);
+        Assert.True(preview.Success, preview.Message);
+        string output = Path.Combine(root, "shots.ccproj");
+        var result = await service.ApplyOperationsAndSaveCopyAsync(input, output, false, ops, default);
+        Assert.True(result.Success, result.Message);
+        var entries = RecotteProject.Load(output).GetTimelineEntries().Where(e => e.ObjectType == "Speaker Character").ToArray();
+        Assert.Equal(3, entries.Length);
+        Assert.Equal(new decimal[] { 4, 20, -40 }, entries[1].Camera!.Position);
+        Assert.Equal(300m, entries[1].Bounds!.Value.X);
+        Assert.Equal(entries[0].Bounds, entries[2].Bounds);
+        var layer = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(input))!["layers"]![entries[2].LayerIndex]!;
+        var defaults = layer["properties"]!["Camera"]!["p-value"]!;
+        Assert.Equal(defaults["pos"]!.AsArray().Select(v => (decimal)v!), entries[2].Camera!.Position);
+        Assert.Equal(defaults["tar"]!.AsArray().Select(v => (decimal)v!), entries[2].Camera!.LookAt);
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    [Fact]
     public async Task CharacterTimePositionAndSizeCanBePreviewedAndSavedTogether()
     {
         string input = Path.Combine(root, "input.ccproj");

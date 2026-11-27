@@ -21,6 +21,14 @@ public sealed partial class ProjectEditor
 
         decimal oldLength = oldEnd - oldStart, length = end - start;
         bool resized = length != oldLength;
+        if (IsStandingCharacter(layer, obj))
+        {
+            if ((start != oldStart || end != oldEnd) && OverlapsCharacter(layer, obj, start, end))
+                return EditResult.Failed("RC4953", "The new interval overlaps another standing character.", path);
+            if (resized && obj["properties"] is JsonObject propertiesWithTiming &&
+                propertiesWithTiming.Any(p => p.Value is JsonObject entry && HasKeyframes(entry)))
+                return EditResult.Failed("RC4951", "Keep the length of a character clip with keyframes.", path);
+        }
         JsonObject[] outEffects = Array.Empty<JsonObject>();
         JsonObject? sourceEnd = null;
         decimal sourceStartTime = 0, sourceEndTime = 0;

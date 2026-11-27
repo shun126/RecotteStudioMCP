@@ -29,6 +29,10 @@ public enum ProjectOperationKind
     SetProjectSize,
     UpdateSpeakerAction,
     SetObjectAppearance,
+    SplitTimelineObject,
+    DuplicateTimelineObject,
+    SetCharacterCamera,
+    ResetCharacterCamera,
 }
 
 /// <summary>Base type for operations that can participate in an atomic batch.</summary>
@@ -398,6 +402,10 @@ public sealed partial class ProjectEditor
                 id => new(MoveTimelineObject(new(id, value.StartTime, value.EndTime, value.MoveActions)), id.ToString())),
             RemoveTimelineObjectOperation value => WithObject(value.Target,
                 id => new(RemoveTimelineObject(id), id.ToString())),
+            SplitTimelineObjectOperation value => WithObject(value.Target, id => CopyCharacter(id, value.Time.TotalSeconds, null)),
+            DuplicateTimelineObjectOperation value => WithObject(value.Target, id => CopyCharacter(id, value.Start.TotalSeconds, value.End.TotalSeconds)),
+            SetCharacterCameraOperation value => WithObject(value.Target, id => new(EditCamera(id, value.Position, value.LookAt, false), id.ToString())),
+            ResetCharacterCameraOperation value => WithObject(value.Target, id => new(EditCamera(id, null, null, true), id.ToString())),
             SetObjectBoundsOperation value => WithObject(value.Target,
                 id => new(SetObjectBounds(new(id, value.X, value.Y, value.Width, value.Height)), id.ToString())),
             AddTextOnlySpeakerVoiceOperation value => WithLayer(value.Layer, layerIndex =>

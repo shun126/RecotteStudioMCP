@@ -292,10 +292,10 @@ public sealed partial class ProjectEditor
                 return CharacterFailed("RC4606", $"The target uses telop frame '{missingFrame}', which the donor does not define.");
             // The donor's frames are fitted around the donor's characters, so each character already here must sit where it does in the donor.
             string? movedSpeaker = TargetSpeakerLayers(targetLayers, reusableIndex)
-                .Select(item => (Speaker: JsonAccess.GetPropertyString(item.Layer, "Speaker"), Bounds: CharacterBounds(item.Layer)))
-                .Where(item => item.Bounds is not null)
+                .SelectMany(item => CharacterBounds(item.Layer).Select(bounds =>
+                    (Speaker: JsonAccess.GetPropertyString(item.Layer, "Speaker"), Bounds: bounds)))
                 .FirstOrDefault(item => DonorLayerOfSpeaker(donorLayers, item.Speaker) is not JsonObject donorLayer ||
-                    !SemanticJsonComparer.Equals(item.Bounds, CharacterBounds(donorLayer))).Speaker;
+                    !CharacterBounds(donorLayer).Any(bounds => SemanticJsonComparer.Equals(item.Bounds, bounds))).Speaker;
             if (movedSpeaker is not null)
                 return CharacterFailed("RC4606", $"Character '{movedSpeaker}' is placed differently in the donor, whose telop frames would no longer fit it.");
         }
@@ -378,9 +378,10 @@ public sealed partial class ProjectEditor
             JsonAccess.TryGetString(layer, "type", out string type) && type == "Speaker" &&
             JsonAccess.GetPropertyString(layer, "Speaker") == speakerKey);
 
-    private static JsonNode? CharacterBounds(JsonObject layer) => (layer["layer-objects"] as JsonArray)?.OfType<JsonObject>()
-        .Where(item => JsonAccess.TryGetString(item, "type", out string type) && type == "Speaker Character")
-        .Select(item => (item["properties"] as JsonObject)?["CharBounds"]).FirstOrDefault();
+    private static IEnumerable<JsonNode?> CharacterBounds(JsonObject layer) =>
+        (layer["layer-objects"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+            .Where(item => IsStandingCharacter(layer, item))
+            .Select(item => (item["properties"] as JsonObject)?["CharBounds"]);
 
     // Maps a donor layer name to the name of the target layer holding the same character, if it was imported.
     private static string? TargetLayerOfDonorLayer(JsonArray donorLayers, JsonArray targetLayers, int excludedIndex, string donorLayerName)

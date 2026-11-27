@@ -95,7 +95,7 @@ public sealed partial class RecotteToolService(WorkspacePathPolicy paths, Projec
             SpeakerLayerView? layer = document.Layers.OfType<SpeakerLayerView>().FirstOrDefault(item => item.SpeakerKey == speaker.Key);
             return new
             {
-                speakerKey = speaker.Key, speaker.Name, model = speaker.File,
+                speakerKey = speaker.Key, speaker.Name, model = speaker.File, speaker.ModelType,
                 layerIndex = layer?.Index, layerName = layer?.Name, telopFrame = layer?.TelopFrame,
                 actions = layer?.Actions ?? Array.Empty<string>(),
             };
@@ -663,7 +663,8 @@ public sealed partial class RecotteToolService(WorkspacePathPolicy paths, Projec
     private static object Timeline(TimelineEntryView value) => new { value.LayerIndex, value.LayerName, value.LayerType,
         objectKey = value.ObjectId?.ObjectKey, value.ObjectIndex, value.ObjectType, value.Name, value.Text,
         start = value.StartTime?.TotalSeconds, end = value.EndTime?.TotalSeconds, duration = value.Duration?.TotalSeconds,
-        locked = value.IsLocked, hasAudio = value.HasAudio, value.Bounds, value.Action, value.Capabilities };
+        locked = value.IsLocked, hasAudio = value.HasAudio, value.Bounds, value.BoundsKeyframes, value.Camera, value.ModelType,
+        value.Action, value.Appearance, value.Capabilities };
     private static object AssetObject(AssetReferencingObject value) => new { value.LayerIndex, value.ObjectIndex, value.ObjectKey,
         objectType = value.ObjectType, value.Name };
     private static ProjectTimeRange? Range(decimal? start, decimal? end) => start is null && end is null ? null :

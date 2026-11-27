@@ -89,6 +89,6 @@ public sealed partial class ProjectEditor
     private static bool HasBoundsKeyframes(JsonObject obj) => obj["properties"]?[BoundsProperty(obj)]?["keyframes"] is JsonArray { Count: > 0 };
 
     // st-locked and pv-locked are left out: preview locks do not prevent timeline or bounds editing.
-    private static bool IsTimelineLocked(JsonObject layer, JsonObject obj) => new[] { (layer, "locked"), (obj, "locked"), (obj, "tl-locked") }
+    internal static bool IsTimelineLocked(JsonObject layer, JsonObject obj) => new[] { (layer, "locked"), (obj, "locked"), (obj, "tl-locked") }
         .Any(item => item.Item1[item.Item2] is JsonValue value && value.TryGetValue(out bool locked) && locked);
 }

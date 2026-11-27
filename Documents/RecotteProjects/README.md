@@ -29,6 +29,9 @@
 | `013TwoVideos` | 映像・音声レイヤーを2つにし、それぞれに動画を1つずつ追加したプロジェクト。Video レイヤー追加機能のテンプレートに使用する |
 | `014SwapTwoCharacters` | `008TwoCharacters` の2つの話者トラックの並び順を入れ替えたプロジェクト。レイヤー並べ替え機能の形式解析に使用する |
 | `015SpeakerActions` | 3Dの `tsurumaki_maki` と2Dの `2D-Maki` を別々の話者レイヤーに置き、`Speaker Action` を重ね・連続・ループありで追加したプロジェクト（1.8.5.5）。表情・動作追加機能のテンプレートに使用する |
+| `016CharacterCuts` | 話者1人に表示矩形の異なる立ち絵3本 |
+| `017CharacterBoundsKeyframes` | 矩形の異なる4区間。保存済み CharBounds のキー配列は全件空 |
+| `018CharacterCamera` | 表示矩形を固定し、弦巻マキを5種類の視点で映すクリップ |
 
 ## 次に作成するサンプル
 

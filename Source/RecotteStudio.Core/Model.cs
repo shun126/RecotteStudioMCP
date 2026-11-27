@@ -269,4 +269,7 @@ public sealed class SpeakerView
 
     /// <summary>Gets the speaker definition file when present.</summary>
     public string? File => JsonAccess.TryGetString(node, "file", out string value) ? value : null;
+
+    /// <summary>Gets the registered model dimension (3D, 2D, or unknown).</summary>
+    public string ModelType => CharacterModelCatalog.Identify(Key, File);
 }

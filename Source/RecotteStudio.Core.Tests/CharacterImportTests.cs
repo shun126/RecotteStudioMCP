@@ -184,6 +184,23 @@ public sealed class CharacterImportTests : IDisposable
     }
 
     [Fact]
+    public void ImportChecksBoundsOfLaterCutsBeforeReplacingTelopFrames()
+    {
+        var target = RecotteProject.Create(new("Cuts", directory));
+        var donor = RecotteProject.Load(TwoVoices);
+        var setup = target.ApplyOperations(new ProjectOperation[] {
+            new ImportCharacterOperation(donor, Man, new(0), new(10)),
+        });
+        var first = new TimelineObjectIdReference(setup.OperationResults.Single().CreatedObjectId!.Value);
+        var split = target.ApplyOperations(new ProjectOperation[] { new SplitTimelineObjectOperation(first, new(5)) });
+        Assert.True(split.Success, string.Join(", ", split.Diagnostics));
+        var later = new TimelineObjectIdReference(split.OperationResults.Single().CreatedObjectId!.Value);
+        Assert.True(target.ApplyOperations(new ProjectOperation[] { new SetObjectBoundsOperation(later, X: 456) }).Success);
+        var result = target.ApplyOperations(new ProjectOperation[] { new ImportCharacterOperation(donor, Woman, new(0), new(10)) });
+        Assert.Contains(result.Diagnostics, d => d.Code == "RC4606");
+    }
+
+    [Fact]
     public void ImportCharacter_RejectsADonorThatPlacesAnExistingCharacterElsewhere()
     {
         RecotteProjectDocument target = RecotteProject.Create(new("Layout", directory));

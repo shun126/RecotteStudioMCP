@@ -14,6 +14,7 @@ public sealed class ProjectOperationMapper(FigureCatalogProvider? figureCatalog 
     public static readonly IReadOnlyList<string> SupportedTypes = new[]
     {
         "updateSpeakerText", "moveTimelineObject", "addTextOnlySpeakerVoice", "removeTimelineObject",
+        "splitTimelineObject", "duplicateTimelineObject", "setCharacterCamera", "resetCharacterCamera",
         "addImageObject", "addVideoObject", "addAnnotationText", "addFigureObject",
         "addClipEffect", "updateClipEffect", "removeClipEffect", "addVideoLayer", "importCharacter", "addAnnotationLayer", "addSpeakerLayer", "moveLayer", "moveSpeakerVoiceToLayer", "setObjectBounds", "addSpeakerAction", "updateSpeakerAction", "setObjectAppearance", "setProjectSize",
     };
@@ -39,6 +40,10 @@ public sealed class ProjectOperationMapper(FigureCatalogProvider? figureCatalog 
                     "moveSpeakerVoiceToLayer" => new MoveSpeakerVoiceToLayerOperation(Object(value.Target), Layer(value.Layer)),
                     "addTextOnlySpeakerVoice" => new AddTextOnlySpeakerVoiceOperation(Layer(value.Layer), Required(value.Text, "text"), Time(value.Start, "start"), Time(value.End, "end")),
                     "removeTimelineObject" => new RemoveTimelineObjectOperation(Object(value.Target)),
+                    "splitTimelineObject" => new SplitTimelineObjectOperation(Object(value.Target), Time(value.Time, "time")),
+                    "duplicateTimelineObject" => new DuplicateTimelineObjectOperation(Object(value.Target), Time(value.Start, "start"), Time(value.End, "end")),
+                    "setCharacterCamera" => new SetCharacterCameraOperation(Object(value.Target), value.Position, value.LookAt),
+                    "resetCharacterCamera" => new ResetCharacterCameraOperation(Object(value.Target)),
                     "setObjectBounds" => new SetObjectBoundsOperation(Object(value.Target), value.X, value.Y, value.Width, value.Height),
                     "setObjectAppearance" => new SetObjectAppearanceOperation(Object(value.Target), value.Opacity, value.Angle, FlipOf(value.Flip), Whole(value.Brightness, "brightness"), Whole(value.Contrast, "contrast"), value.Gamma, value.DefaultAction),
                     "addImageObject" => new AddImageAssetOperation(Layer(value.Layer), Required(value.AssetPath, "assetPath"), Required(value.ProjectPath, "projectPath"), Required(value.DisplayName, "displayName"), Time(value.Start, "start"), Time(value.End, "end")),
