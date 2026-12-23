@@ -29,6 +29,7 @@ public enum ProjectOperationKind
     SetProjectSize,
     UpdateSpeakerAction,
     SetObjectAppearance,
+    SplitSpeakerCharacter,
 }
 
 /// <summary>Base type for operations that can participate in an atomic batch.</summary>
@@ -160,6 +161,9 @@ public sealed record ProjectOperationResult(
 {
     /// <summary>Gets the added layer's index in the final batch state.</summary>
     public int? CreatedLayerIndex { get; init; }
+
+    /// <summary>Gets every object the operation added, in time order, when it can add more than one, such as the later parts of a split.</summary>
+    public IReadOnlyList<TimelineObjectId>? CreatedObjectIds { get; init; }
 }
 
 /// <summary>Contains the complete structured result of an atomic batch.</summary>
@@ -187,7 +191,8 @@ public sealed record ProjectBatchPreview(ProjectBatchResult BatchResult, Project
 
 internal sealed record OperationExecutionResult(EditResult EditResult, string? Target,
     TimelineObjectId? CreatedObjectId = null, string? CreatedFileItemKey = null, int? CreatedLayerIndex = null,
-    int? InsertedLayerIndex = null, VoiceRelocation? MovedVoice = null, (int From, int To)? MovedLayer = null);
+    int? InsertedLayerIndex = null, VoiceRelocation? MovedVoice = null, (int From, int To)? MovedLayer = null,
+    IReadOnlyList<TimelineObjectId>? CreatedObjectIds = null);
 
 public sealed partial class ProjectEditSession
 {
@@ -239,6 +244,7 @@ public sealed partial class ProjectEditSession
                     {
                         Target = LayerInsertionMetadata.Target(result.Target, remap),
                         CreatedObjectId = result.CreatedObjectId is TimelineObjectId id ? Remap(id, remap) : null,
+                        CreatedObjectIds = result.CreatedObjectIds?.Select(id => Remap(id, remap)).ToArray(),
                         CreatedLayerIndex = result.CreatedLayerIndex is int layer ? remap(layer) : null,
                         Changes = result.Changes.Select(change => LayerInsertionMetadata.Change(change, remap)).ToArray(),
                         Diagnostics = result.Diagnostics.Select(diagnostic => LayerInsertionMetadata.Diagnostic(diagnostic, remap)).ToArray(),
@@ -268,7 +274,11 @@ public sealed partial class ProjectEditSession
                     diagnostics[prior] = LayerInsertionMetadata.Diagnostic(diagnostics[prior], moved);
             }
             results.Add(new(index, operation.Kind, edit.Success, executed.Target, executed.CreatedObjectId,
-                executed.CreatedFileItemKey, edit.Changes, edit.Diagnostics) { CreatedLayerIndex = executed.CreatedLayerIndex });
+                executed.CreatedFileItemKey, edit.Changes, edit.Diagnostics)
+            {
+                CreatedLayerIndex = executed.CreatedLayerIndex,
+                CreatedObjectIds = executed.CreatedObjectIds,
+            });
             diagnostics.AddRange(edit.Diagnostics);
             if (!edit.Success)
             {
@@ -400,6 +410,12 @@ public sealed partial class ProjectEditor
                 id => new(RemoveTimelineObject(id), id.ToString())),
             SetObjectBoundsOperation value => WithObject(value.Target,
                 id => new(SetObjectBounds(new(id, value.X, value.Y, value.Width, value.Height)), id.ToString())),
+            SplitSpeakerCharacterOperation value => WithObject(value.Target, id =>
+            {
+                SpeakerCharacterSplitResult split = SplitSpeakerCharacter(new(id, value.At));
+                return new(split.EditResult, id.ToString(), split.CreatedObjectIds.Count > 0 ? split.CreatedObjectIds[0] : null,
+                    CreatedObjectIds: split.Success ? split.CreatedObjectIds : null);
+            }),
             AddTextOnlySpeakerVoiceOperation value => WithLayer(value.Layer, layerIndex =>
             {
                 EditResult edit = AddTextOnlySpeakerVoice(new(new(layerIndex), value.Text, value.StartTime, value.EndTime));

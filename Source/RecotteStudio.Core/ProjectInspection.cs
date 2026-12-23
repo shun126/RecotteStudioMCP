@@ -107,6 +107,8 @@ public sealed record ProjectCapabilities(
     public bool CanSetObjectAppearance { get; init; }
     /// <summary>Gets whether SetProjectSize can change the screen size and relay out what is placed on it.</summary>
     public bool CanSetProjectSize { get; init; }
+    /// <summary>Gets whether SplitSpeakerCharacter can cut a Speaker Character into parts that are placed on their own.</summary>
+    public bool CanSplitSpeakerCharacter { get; init; }
 }
 
 /// <summary>Reports operations safe for one particular timeline entry.</summary>
@@ -118,6 +120,8 @@ public sealed record TimelineEntryCapabilities(bool CanUpdateText, bool CanMove,
     public bool CanUpdateAction { get; init; }
     /// <summary>Gets whether SetObjectAppearance can change how the entry looks.</summary>
     public bool CanSetAppearance { get; init; }
+    /// <summary>Gets whether SplitSpeakerCharacter can cut the entry, a Speaker Character, into parts.</summary>
+    public bool CanSplit { get; init; }
 }
 
 /// <summary>Provides a flattened immutable timeline entry.</summary>
@@ -212,6 +216,7 @@ public sealed partial class RecotteProjectDocument
         CanAddSpeakerAction = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported,
         CanUpdateSpeakerAction = ProjectCompatibility.CanEdit && Compatibility == CompatibilityLevel.Supported,
         CanSetObjectAppearance = ProjectCompatibility.CanEdit && Compatibility == CompatibilityLevel.Supported,
+        CanSplitSpeakerCharacter = ProjectCompatibility.CanAddObjects && Compatibility == CompatibilityLevel.Supported,
         CanSetProjectSize = ProjectCompatibility.CanEdit && Compatibility == CompatibilityLevel.Supported &&
             ScreenLayout.TryGetSize(root, out _, out _),
     };
@@ -379,6 +384,7 @@ public sealed partial class RecotteProjectDocument
                 CanSetBounds = id is not null && Capabilities.CanSetObjectBounds && ProjectEditor.CanSetBounds(layer.JsonNode, item.JsonNode),
                 CanUpdateAction = id is not null && Capabilities.CanUpdateSpeakerAction && ProjectEditor.CanUpdateSpeakerAction(layer.JsonNode, item.JsonNode),
                 CanSetAppearance = id is not null && Capabilities.CanSetObjectAppearance && ProjectEditor.CanSetAppearance(layer.JsonNode, item.JsonNode),
+                CanSplit = id is not null && Capabilities.CanSplitSpeakerCharacter && ProjectEditor.CanSplitSpeakerCharacter(layer.JsonNode, item.JsonNode),
             })
         {
             HasAudio = hasAudio,

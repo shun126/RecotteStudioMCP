@@ -114,6 +114,25 @@ public sealed class OperationAndLockTests
     }
 
     [Fact]
+    public void MapperMapsCharacterSplitsAndRequiresTimes()
+    {
+        ProjectOperationMapper mapper = new();
+        OperationMapResult result = mapper.Map(new[]
+        {
+            new ProjectOperationDto("splitSpeakerCharacter", Target: new(LayerIndex: 1, ObjectKey: 1000), At: new[] { 4.5m, 9m }),
+        });
+
+        Assert.True(result.Success, result.Message);
+        SplitSpeakerCharacterOperation split = Assert.IsType<SplitSpeakerCharacterOperation>(Assert.Single(result.Operations));
+        Assert.Equal(new TimelineObjectIdReference(new(1, 1000)), split.Target);
+        Assert.Equal(new[] { 4.5m, 9m }, split.At.Select(time => time.TotalSeconds));
+        Assert.Contains("splitSpeakerCharacter", ProjectOperationMapper.SupportedTypes);
+        foreach (decimal[]? at in new[] { null, Array.Empty<decimal>(), new[] { -1m } })
+            Assert.Equal("MCP_OPERATION_INVALID", mapper.Map(new[]
+                { new ProjectOperationDto("splitSpeakerCharacter", Target: new(LayerIndex: 1, ObjectKey: 1000), At: at) }).ErrorCode);
+    }
+
+    [Fact]
     public void MapperMapsSpeakerActionUpdatesAndRequiresAChange()
     {
         ProjectOperationMapper mapper = new();

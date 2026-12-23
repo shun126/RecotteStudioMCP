@@ -15,7 +15,7 @@ public sealed class ProjectOperationMapper(FigureCatalogProvider? figureCatalog 
     {
         "updateSpeakerText", "moveTimelineObject", "addTextOnlySpeakerVoice", "removeTimelineObject",
         "addImageObject", "addVideoObject", "addAnnotationText", "addFigureObject",
-        "addClipEffect", "updateClipEffect", "removeClipEffect", "addVideoLayer", "importCharacter", "addAnnotationLayer", "addSpeakerLayer", "moveLayer", "moveSpeakerVoiceToLayer", "setObjectBounds", "addSpeakerAction", "updateSpeakerAction", "setObjectAppearance", "setProjectSize",
+        "addClipEffect", "updateClipEffect", "removeClipEffect", "addVideoLayer", "importCharacter", "addAnnotationLayer", "addSpeakerLayer", "moveLayer", "moveSpeakerVoiceToLayer", "setObjectBounds", "splitSpeakerCharacter", "addSpeakerAction", "updateSpeakerAction", "setObjectAppearance", "setProjectSize",
     };
 
     public OperationMapResult Map(IReadOnlyList<ProjectOperationDto>? values)
@@ -40,6 +40,7 @@ public sealed class ProjectOperationMapper(FigureCatalogProvider? figureCatalog 
                     "addTextOnlySpeakerVoice" => new AddTextOnlySpeakerVoiceOperation(Layer(value.Layer), Required(value.Text, "text"), Time(value.Start, "start"), Time(value.End, "end")),
                     "removeTimelineObject" => new RemoveTimelineObjectOperation(Object(value.Target)),
                     "setObjectBounds" => new SetObjectBoundsOperation(Object(value.Target), value.X, value.Y, value.Width, value.Height),
+                    "splitSpeakerCharacter" => new SplitSpeakerCharacterOperation(Object(value.Target), SplitTimes(value.At)),
                     "setObjectAppearance" => new SetObjectAppearanceOperation(Object(value.Target), value.Opacity, value.Angle, FlipOf(value.Flip), Whole(value.Brightness, "brightness"), Whole(value.Contrast, "contrast"), value.Gamma, value.DefaultAction),
                     "addImageObject" => new AddImageAssetOperation(Layer(value.Layer), Required(value.AssetPath, "assetPath"), Required(value.ProjectPath, "projectPath"), Required(value.DisplayName, "displayName"), Time(value.Start, "start"), Time(value.End, "end")),
                     "addVideoObject" => new AddVideoAssetOperation(Layer(value.Layer), Required(value.AssetPath, "assetPath"), Required(value.ProjectPath, "projectPath"), Required(value.DisplayName, "displayName"), Time(value.Start, "start"), Time(value.End, "end")),
@@ -142,6 +143,9 @@ public sealed class ProjectOperationMapper(FigureCatalogProvider? figureCatalog 
         "contain" => ScreenFit.Contain,
         _ => throw new ArgumentException("fit must be cover or contain."),
     };
+    private static IReadOnlyList<ProjectTime> SplitTimes(IReadOnlyList<decimal>? values) => values is { Count: > 0 }
+        ? values.Select((value, index) => Time(value, $"at[{index}]")).ToArray()
+        : throw new ArgumentException("at must list at least one split time in seconds.");
     private static ProjectTime Time(decimal? value, string name) => value is decimal number && number >= 0
         ? new(number) : throw new ArgumentException($"{name} must be a non-negative number.");
     private static string Required(string? value, string name) => !string.IsNullOrWhiteSpace(value)

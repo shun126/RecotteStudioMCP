@@ -40,4 +40,41 @@ public sealed class CharacterEditingToolTests : IDisposable
         Assert.True(saved.Validate().IsValid);
         Assert.Equal(original, File.ReadAllBytes(input));
     }
+
+    [Fact]
+    public async Task CharacterCanBeSplitIntoCutsAndEachCutFramedInALaterCall()
+    {
+        string input = Path.Combine(root, "input.ccproj");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "OneCharacter.ccproj"), input);
+        RecotteToolService service = new(new(new(root)), new(), new());
+        TimelineEntryView character = Assert.Single(RecotteProject.Load(input).GetTimelineEntries(),
+            entry => entry.ObjectType == "Speaker Character");
+        Assert.True(character.Capabilities.CanSplit);
+        TimelineObjectId id = character.ObjectId!.Value;
+        var target = new TimelineObjectTargetDto(LayerIndex: id.LayerIndex, ObjectKey: id.ObjectKey);
+        decimal end = character.EndTime!.Value.TotalSeconds;
+        decimal cut = end / 2;
+
+        string split = Path.Combine(root, "split.ccproj");
+        var result = await service.ApplyOperationsAndSaveCopyAsync(input, split, false,
+            new ProjectOperationDto[] { new("splitSpeakerCharacter", Target: target, At: new[] { cut }) }, default);
+        Assert.True(result.Success, result.Message);
+        TimelineEntryView[] parts = RecotteProject.Load(split).GetTimelineEntries()
+            .Where(entry => entry.ObjectType == "Speaker Character").ToArray();
+        Assert.Equal(2, parts.Length);
+        Assert.Equal(id, parts[0].ObjectId);
+        TimelineObjectId closeUp = parts[1].ObjectId!.Value;
+        Assert.Equal(cut, parts[1].StartTime!.Value.TotalSeconds);
+
+        string framed = Path.Combine(root, "framed.ccproj");
+        result = await service.ApplyOperationsAndSaveCopyAsync(split, framed, false, new ProjectOperationDto[]
+        {
+            new("setObjectBounds", Target: new(LayerIndex: closeUp.LayerIndex, ObjectKey: closeUp.ObjectKey), X: 560m, Y: 80m, Width: 800m, Height: 800m),
+        }, default);
+        Assert.True(result.Success, result.Message);
+        RecotteProjectDocument saved = RecotteProject.Load(framed);
+        Assert.Equal(parts[0].Bounds, Assert.Single(saved.GetTimelineEntries(), entry => entry.ObjectId == id).Bounds);
+        Assert.Equal(new ObjectBounds(560m, 80m, 800m, 800m), Assert.Single(saved.GetTimelineEntries(), entry => entry.ObjectId == closeUp).Bounds);
+        Assert.True(saved.Validate().IsValid);
+    }
 }
